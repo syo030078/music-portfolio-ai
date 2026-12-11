@@ -224,4 +224,42 @@ RSpec.describe 'Api::V1::Conversations', type: :request do
       expect(response).to have_http_status(:not_found)
     end
   end
+
+  # 画面側が依存しているレスポンスの形を固定する（キーの増減を検知する）
+  describe 'レスポンスのキー' do
+    it '一覧: 会話・参加者・最新メッセージのキーが変わらない' do
+      get '/api/v1/conversations', headers: auth_headers_for(client)
+
+      conv_data = JSON.parse(response.body)['conversations'].first
+      expect(conv_data.keys).to contain_exactly(
+        'uuid', 'job_uuid', 'contract_uuid', 'created_at', 'updated_at',
+        'participants', 'last_message', 'unread_count'
+      )
+      expect(conv_data['participants'].first.keys).to contain_exactly('uuid', 'name')
+      expect(conv_data['last_message'].keys).to contain_exactly('uuid', 'content', 'sender_uuid', 'created_at')
+    end
+
+    it '詳細: 会話・参加者・メッセージのキーが変わらない' do
+      get "/api/v1/conversations/#{conversation.id}", headers: auth_headers_for(client)
+
+      conv_data = JSON.parse(response.body)['conversation']
+      expect(conv_data.keys).to contain_exactly(
+        'uuid', 'job_uuid', 'contract_uuid', 'created_at', 'participants', 'messages'
+      )
+      expect(conv_data['participants'].first.keys).to contain_exactly('uuid', 'name', 'bio')
+      expect(conv_data['messages'].first.keys).to contain_exactly(
+        'uuid', 'sender_uuid', 'sender_name', 'content', 'created_at'
+      )
+    end
+
+    it '作成: 会話のキーが変わらない' do
+      new_job = Job.create!(client: client, title: 'Key Job', description: 'desc', status: 'published', published_at: Time.current).reload
+      post '/api/v1/conversations', params: {
+        conversation: { job_uuid: new_job.uuid }
+      }.to_json, headers: auth_headers_for(musician)
+
+      conv_data = JSON.parse(response.body)['conversation']
+      expect(conv_data.keys).to contain_exactly('uuid', 'job_uuid', 'contract_uuid', 'created_at')
+    end
+  end
 end

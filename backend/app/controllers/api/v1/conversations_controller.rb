@@ -1,4 +1,6 @@
 class Api::V1::ConversationsController < ApplicationController
+  include ConversationRenderable
+
   before_action :set_conversation, only: [:show]
 
   # GET /api/v1/conversations
@@ -10,23 +12,12 @@ class Api::V1::ConversationsController < ApplicationController
 
     render json: {
       conversations: conversations.map do |conversation|
-        {
-          uuid: conversation.id,
-          job_uuid: conversation.job&.uuid,
-          contract_uuid: conversation.contract&.uuid,
-          created_at: conversation.created_at,
+        conversation_base_json(conversation).merge(
           updated_at: conversation.updated_at,
-          participants: conversation.participants.map { |p| { uuid: p.uuid, name: p.name } },
-          last_message: conversation.messages.last&.then do |msg|
-            {
-              uuid: msg.uuid,
-              content: msg.content,
-              sender_uuid: msg.sender.uuid,
-              created_at: msg.created_at
-            }
-          end,
+          participants: conversation.participants.map { |p| participant_json(p) },
+          last_message: conversation.messages.last&.then { |msg| last_message_json(msg) },
           unread_count: conversation.unread_count_for(current_user)
-        }
+        )
       end
     }
   end
@@ -45,24 +36,10 @@ class Api::V1::ConversationsController < ApplicationController
       .order(created_at: :asc)
 
     render json: {
-      conversation: {
-        uuid: @conversation.id,
-        job_uuid: @conversation.job&.uuid,
-        contract_uuid: @conversation.contract&.uuid,
-        created_at: @conversation.created_at,
-        participants: @conversation.participants.map do |p|
-          { uuid: p.uuid, name: p.name, bio: p.bio }
-        end,
-        messages: messages.map do |msg|
-          {
-            uuid: msg.uuid,
-            sender_uuid: msg.sender.uuid,
-            sender_name: msg.sender.name,
-            content: msg.content,
-            created_at: msg.created_at
-          }
-        end
-      }
+      conversation: conversation_base_json(@conversation).merge(
+        participants: @conversation.participants.map { |p| participant_json(p, with_bio: true) },
+        messages: messages.map { |msg| message_json(msg) }
+      )
     }
   end
 
@@ -80,18 +57,15 @@ class Api::V1::ConversationsController < ApplicationController
       return
     end
 
-    conversation = result.conversation
-    render json: {
-      conversation: {
-        uuid: conversation.id,
-        job_uuid: conversation.job&.uuid,
-        contract_uuid: conversation.contract&.uuid,
-        created_at: conversation.created_at
-      }
-    }, status: :created
+    render json: { conversation: conversation_base_json(result.conversation) }, status: :created
   end
 
   private
+
+  # 一覧の最新メッセージは送信者名を含まない（既存のレスポンスの形を維持する）
+  def last_message_json(message)
+    message_json(message).slice(:uuid, :content, :sender_uuid, :created_at)
+  end
 
   def set_conversation
     @conversation = Conversation.find(params[:id])

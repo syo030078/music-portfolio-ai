@@ -186,4 +186,24 @@ RSpec.describe 'Api::V1::Messages', type: :request do
       expect(msg_data['content']).to eq('New test message')
     end
   end
+
+  # 画面側が依存しているレスポンスの形を固定する（キーの増減を検知する）
+  describe 'レスポンスのキー' do
+    let(:message_keys) { %w[uuid sender_uuid sender_name content created_at] }
+
+    it '一覧: メッセージのキーが変わらない' do
+      conversation.messages.create!(sender: client, content: 'キー確認')
+      get "/api/v1/conversations/#{conversation.id}/messages", headers: auth_headers_for(client)
+
+      expect(JSON.parse(response.body)['messages'].first.keys).to contain_exactly(*message_keys)
+    end
+
+    it '送信: メッセージのキーが変わらない' do
+      post "/api/v1/conversations/#{conversation.id}/messages", params: {
+        message: { content: 'キー確認' }
+      }.to_json, headers: auth_headers_for(client)
+
+      expect(JSON.parse(response.body)['message'].keys).to contain_exactly(*message_keys)
+    end
+  end
 end
