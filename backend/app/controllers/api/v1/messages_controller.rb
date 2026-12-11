@@ -1,4 +1,6 @@
 class Api::V1::MessagesController < ApplicationController
+  include ConversationRenderable
+
   before_action :set_conversation, only: [:index, :create]
 
   # GET /api/v1/conversations/:conversation_id/messages
@@ -86,15 +88,4 @@ class Api::V1::MessagesController < ApplicationController
   def message_params
     params.require(:message).permit(:content)
   end
-
-  def message_json(msg)
-    {
-      uuid: msg.uuid,
-      sender_uuid: msg.sender.uuid,
-      sender_name: msg.sender.name,
-      content: msg.content,
-      created_at: msg.created_at
-    }
-  end
-
 end
