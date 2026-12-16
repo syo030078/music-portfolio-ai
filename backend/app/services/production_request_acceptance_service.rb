@@ -10,33 +10,17 @@ class ProductionRequestAcceptanceService
     @actor = actor
   end
 
+  # 確認と書き込みの間に別の承諾が割り込まないよう、
+  # リクエストの行をロックして最新の状態を読み直してから確認・書き込みを行う
   def call
     return failure('権限がありません', :forbidden) unless actor_can_accept?
-    return failure('リクエストは既に承諾されています', :unprocessable_entity) if production_request.accepted?
-    return failure('リクエストは既に拒否されています', :unprocessable_entity) if production_request.rejected?
-    return failure('リクエストは取り下げられています', :unprocessable_entity) if production_request.withdrawn?
-    return failure('契約が既に存在します', :unprocessable_entity) if production_request.contract.present?
-
-    created_contract = nil
-    created_conversation = nil
 
     ActiveRecord::Base.transaction do
-      production_request.update!(status: 'accepted')
-
-      created_contract = Contract.create!(
-        production_request: production_request,
-        client: production_request.client,
-        musician: production_request.musician,
-        escrow_total_jpy: production_request.budget_jpy,
-        status: 'active'
-      )
-
-      created_conversation = Conversation.create!(contract: created_contract)
-      ConversationParticipant.create!(conversation: created_conversation, user: production_request.client)
-      ConversationParticipant.create!(conversation: created_conversation, user: production_request.musician)
+      production_request.lock!
+      state_error || accept!
     end
-
-    success(production_request: production_request, contract: created_contract, conversation: created_conversation)
+  rescue ActiveRecord::RecordNotUnique
+    failure('契約が既に存在します', :unprocessable_entity)
   rescue ActiveRecord::RecordInvalid => e
     failure(e.record.errors.full_messages.join(', '), :unprocessable_entity)
   end
@@ -44,6 +28,33 @@ class ProductionRequestAcceptanceService
   private
 
   attr_reader :production_request, :actor
+
+  def state_error
+    return failure('リクエストは既に承諾されています', :unprocessable_entity) if production_request.accepted?
+    return failure('リクエストは既に拒否されています', :unprocessable_entity) if production_request.rejected?
+    return failure('リクエストは取り下げられています', :unprocessable_entity) if production_request.withdrawn?
+    return failure('契約が既に存在します', :unprocessable_entity) if production_request.contract.present?
+
+    nil
+  end
+
+  def accept!
+    production_request.update!(status: 'accepted')
+
+    contract = Contract.create!(
+      production_request: production_request,
+      client: production_request.client,
+      musician: production_request.musician,
+      escrow_total_jpy: production_request.budget_jpy,
+      status: 'active'
+    )
+
+    conversation = Conversation.create!(contract: contract)
+    ConversationParticipant.create!(conversation: conversation, user: production_request.client)
+    ConversationParticipant.create!(conversation: conversation, user: production_request.musician)
+
+    success(production_request: production_request, contract: contract, conversation: conversation)
+  end
 
   def actor_can_accept?
     actor.present? && production_request.musician_id == actor.id
