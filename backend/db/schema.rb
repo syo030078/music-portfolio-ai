@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_02_24_170002) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_17_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pgcrypto"
   enable_extension "plpgsql"
@@ -233,6 +233,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_02_24_170002) do
     t.uuid "uuid", default: -> { "gen_random_uuid()" }, null: false
     t.index ["job_id", "musician_id"], name: "index_proposals_on_job_id_and_musician_id", unique: true
     t.index ["job_id"], name: "index_proposals_on_job_id"
+    t.index ["job_id"], name: "index_proposals_on_job_id_accepted_unique", unique: true, where: "((status)::text = 'accepted'::text)"
     t.index ["musician_id"], name: "index_proposals_on_musician_id"
     t.index ["status"], name: "index_proposals_on_status"
     t.index ["uuid"], name: "index_proposals_on_uuid", unique: true

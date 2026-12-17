@@ -237,6 +237,36 @@ RSpec.describe Proposal, type: :model do
     end
   end
 
+  # 承諾サービスのロックを通らない書き込みでも、DBが2件目の承諾を止めることを確かめる
+  describe '1案件1承諾のDB制約' do
+    let(:other_musician) { User.create!(email: 'other-musician@example.com', password: 'password123', is_musician: true) }
+    let!(:accepted_proposal) { create_proposal(job, musician, status: 'accepted') }
+
+    def create_proposal(target_job, target_musician, status: 'submitted')
+      Proposal.create!(job: target_job, musician: target_musician, quote_total_jpy: 50_000, delivery_days: 7, status: status)
+    end
+
+    it '同じ案件で2件目の提案を承諾済みにできない' do
+      second_proposal = create_proposal(job, other_musician)
+
+      expect { second_proposal.update!(status: 'accepted') }
+        .to raise_error(ActiveRecord::RecordNotUnique, /index_proposals_on_job_id_accepted_unique/)
+    end
+
+    it '承諾済みの提案があっても、未承諾の提案は複数あってよい' do
+      third_musician = User.create!(email: 'third-musician@example.com', password: 'password123', is_musician: true)
+
+      expect { [other_musician, third_musician].each { |m| create_proposal(job, m) } }
+        .to change { Proposal.submitted.count }.by(2)
+    end
+
+    it '別の案件の提案は承諾済みにできる' do
+      other_job = Job.create!(client: client, title: 'Other job', description: 'desc', status: 'published', published_at: Time.current)
+
+      expect(create_proposal(other_job, other_musician, status: 'accepted')).to be_persisted
+    end
+  end
+
   describe 'default values' do
     it 'sets default status to submitted' do
       proposal = Proposal.create!(job: job, musician: musician, quote_total_jpy: 50000, delivery_days: 7)
