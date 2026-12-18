@@ -119,10 +119,10 @@ class Api::V1::TracksController < ApplicationController
 
   private
 
-  # detail: true は詳細画面用（updated_at と投稿者の email を含む）
+  # detail: true は詳細画面用（updated_at を含む）
+  # show はログイン不要のため、投稿者の email など公開しない項目は含めない
   def track_payload(track, detail: false)
     user = { uuid: track.user.uuid, name: track.user.name, bio: track.user.bio }
-    user = user.merge(email: track.user.email) if detail
 
     payload = {
       uuid: track.uuid,

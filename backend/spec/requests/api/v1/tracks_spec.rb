@@ -132,6 +132,15 @@ RSpec.describe 'Api::V1::Tracks', type: :request do
         expect(user_data['uuid']).to eq(user.uuid)
       end
 
+      it 'does not expose the musician email to unauthenticated visitors' do
+        get "/api/v1/tracks/#{track.uuid}"
+
+        user_data = JSON.parse(response.body)['track']['user']
+
+        expect(user_data.keys).to contain_exactly('uuid', 'name', 'bio')
+        expect(response.body).not_to include(user.email)
+      end
+
       it 'includes all required track fields' do
         get "/api/v1/tracks/#{track.uuid}"
 
