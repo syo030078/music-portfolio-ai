@@ -1,17 +1,15 @@
 name: Deploy
 
+# 本番サーバーの移行が終わるまで、main へのマージによる自動デプロイを止めている。
+# 再開するときは on に workflow_run（Test の完了・main）を戻し、
+# job に「Test が成功したときだけ動かす」条件を付ける。
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows: [Test]
-    types: [completed]
-    branches: [main]
 
 jobs:
   deploy:
     name: Deploy to EC2
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
 
     steps:
       - name: Deploy via SSH
