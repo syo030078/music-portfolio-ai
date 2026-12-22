@@ -3,7 +3,6 @@
 音楽家と依頼者をつなぐ、AI 楽曲解析つきの受発注マッチングプラットフォーム。音楽家がアップロードした楽曲を AI が解析し、依頼者はその解析結果をもとに音楽家を探して制作を依頼する。
 
 [![CI](https://github.com/syo030078/music-portfolio-ai/actions/workflows/test.yml/badge.svg)](https://github.com/syo030078/music-portfolio-ai/actions/workflows/test.yml)
-[![Deploy](https://github.com/syo030078/music-portfolio-ai/actions/workflows/deploy.yml/badge.svg)](https://github.com/syo030078/music-portfolio-ai/actions/workflows/deploy.yml)
 
 **デモ**: https://musicportfolioai.com/
 
@@ -91,7 +90,7 @@ graph LR
 **CI/CD**
 
 1. PR と push のたびに、RSpec・ESLint・`tsc --noEmit` を並列で実行する
-2. main で成功すると、EC2 に SSH してビルド → マイグレーション → 起動を行う
+2. デプロイは GitHub Actions から手動で実行し、EC2 に SSH してビルド → マイグレーション → 起動を行う（本番サーバーの移行が終わるまで、main へのマージによる自動実行は止めている）
 3. 最後に `https://musicportfolioai.com/api/v1/health` を確認し、失敗したらデプロイを失敗として扱う
 
 ---
