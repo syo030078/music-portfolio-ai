@@ -91,7 +91,7 @@ graph LR
 **CI/CD**
 
 1. PR と push のたびに、RSpec・ESLint・`tsc --noEmit` を並列で実行する
-2. main で成功すると、EC2 に SSH してビルド → マイグレーション → 起動を行う
+2. デプロイは GitHub Actions から手動で実行し、EC2 に SSH してビルド → マイグレーション → 起動を行う（本番サーバーの移行が終わるまで、main へのマージによる自動実行は止めている）
 3. 最後に `https://musicportfolioai.com/api/v1/health` を確認し、失敗したらデプロイを失敗として扱う
 
 ---
